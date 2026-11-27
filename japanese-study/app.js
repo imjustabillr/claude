@@ -13,9 +13,16 @@
   const FOLDER_KEY = 'folder';
   // Phones always add lists file by file: newer Android Chrome has a folder picker,
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
-  const IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  const FOLDER_MODE = 'showDirectoryPicker' in window && !IS_PHONE;
+  // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
+  // The user can override the choice with the link on the start page (saved in MODE_KEY).
+  const VERSION = '1.2';
+  const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const IS_PHONE = TOUCH || navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const HAS_PICKER = 'showDirectoryPicker' in window;
+  const MODE_CHOICE = localStorage.getItem(MODE_KEY);
+  const FOLDER_MODE = HAS_PICKER && (MODE_CHOICE ? MODE_CHOICE === 'folder' : !IS_PHONE);
+  function switchMode(mode) { localStorage.setItem(MODE_KEY, mode); location.hash = '#/'; location.reload(); }
   const MAX_DEPTH = 3;
 
   const app = document.getElementById('app');
@@ -439,7 +446,9 @@
         h('p', null, 'Pick the folder that holds your list files, ideally the Google Drive folder “Japanese Practice Lists” synced by Google Drive for desktop. New lists added there show up automatically.'),
         h('div', { class: 'row-actions' },
           h('button', { class: 'primary big', onclick: pickFolder }, 'Choose folder')),
-        folderTip);
+        folderTip,
+        h('p', { class: 'small', style: 'margin-bottom:0' },
+          h('button', { class: 'link small', style: 'padding:0', onclick: () => switchMode('files') }, 'On a phone? Add list files instead')));
     }
     app.replaceChildren(box);
   }
@@ -477,7 +486,9 @@
         h('div', { class: 'row-actions', style: 'margin-top:12px' },
           h('button', { class: 'primary big', onclick: chooseListFiles }, 'Add lists')),
         h('p', { class: 'small muted', style: 'margin-bottom:0' },
-          'To pick from Google Drive: in the file picker, tap ☰ (top left) and choose Drive, then open “Japanese Practice Lists”. Press and hold a file to select several.')));
+          'To pick from Google Drive: in the file picker, tap ☰ (top left) and choose Drive, then open “Japanese Practice Lists”. Press and hold a file to select several.'),
+        HAS_PICKER && !IS_PHONE && h('p', { class: 'small', style: 'margin-bottom:0' },
+          h('button', { class: 'link small', style: 'padding:0', onclick: () => switchMode('folder') }, 'On a computer? Choose a folder instead'))));
     } else if (!lists.length) {
       nodes.push(h('div', { class: 'notice' },
         h('p', { style: 'margin-top:0' }, `No practice lists found. ${state.scanned || 0} .json file(s) were found in the folder.`),
@@ -687,6 +698,7 @@
   /* ---------- routing ---------- */
   function render() {
     hidePopup();
+    document.getElementById('version').textContent = 'Version ' + VERSION;
     quizKeys = null;
     if (!state.loaded) return viewSetup();
     const [, route, rawId] = location.hash.match(/^#\/(list|quiz)\/(.+)$/) || [];
