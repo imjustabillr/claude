@@ -11,7 +11,10 @@
   const DB_STORE = 'handles';
   const LIST_STORE = 'lists';
   const FOLDER_KEY = 'folder';
-  const FOLDER_MODE = 'showDirectoryPicker' in window;
+  // Phones always add lists file by file: newer Android Chrome has a folder picker,
+  // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
+  const IS_PHONE = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const FOLDER_MODE = 'showDirectoryPicker' in window && !IS_PHONE;
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
   const MAX_DEPTH = 3;
 
