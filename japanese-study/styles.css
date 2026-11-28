@@ -8,6 +8,7 @@
   --green-bg: #e6f4ea;
   --red: #c5221f;
   --red-bg: #fce8e6;
+  --gold: #8a6100;
   --accent: #2f5aa8;
   --accent-bg: #e8eefa;
   --radius: 10px;
@@ -70,6 +71,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* Counts */
 .counts { display: inline-flex; gap: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .c-correct { color: var(--green); }
+.c-hint { color: var(--gold); }
 .c-incorrect { color: var(--red); }
 .c-unanswered { color: var(--ink); }
 .counts.large { font-size: 20px; gap: 22px; margin: 8px 0 4px; }
@@ -108,6 +110,7 @@ button:disabled { opacity: .5; cursor: default; }
 .sentences .mark { width: 20px; flex: none; font-weight: 700; text-align: center; }
 .sentences .num { width: 26px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
 .mark.correct { color: var(--green); }
+.mark.hint { color: var(--gold); }
 .mark.incorrect { color: var(--red); }
 
 /* Quiz card */

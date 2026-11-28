@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.4';
+  const VERSION = '1.5';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -82,13 +82,14 @@
   }
 
   function counts(list, p) {
-    let correct = 0, incorrect = 0;
+    let correct = 0, hint = 0, incorrect = 0;
     for (const c of list.cards) {
       const r = p.results[c.id];
       if (r === 'correct') correct++;
+      else if (r === 'hint') hint++;
       else if (r === 'incorrect') incorrect++;
     }
-    return { correct, incorrect, unanswered: list.cards.length - correct - incorrect, total: list.cards.length };
+    return { correct, hint, incorrect, unanswered: list.cards.length - correct - hint - incorrect, total: list.cards.length };
   }
 
   // Active pass with card ids that still exist in the file.
@@ -98,7 +99,7 @@
     const queue = p.pass.queue.filter(id => ids.has(id));
     const index = Math.min(p.pass.index, queue.length);
     if (index >= queue.length) return null;
-    return { queue, index, retry: !!p.pass.retry };
+    return { queue, index, retry: !!p.pass.retry, hinted: p.pass.hinted || null };
   }
 
   /* ---------- IndexedDB: folder handle (computer) and saved lists (phone) ---------- */
@@ -172,6 +173,7 @@
         romaji: c.romaji || '',
         lookups: Array.isArray(c.lookups) ? c.lookups : [],
         hints: Array.isArray(c.hints) ? c.hints.filter(Boolean) : [],
+        patterns: Array.isArray(c.patterns) ? c.patterns.filter(Boolean).map(String) : null, // null = use categories
         breakdown: c.breakdown || {},
       })),
     };
@@ -458,10 +460,18 @@
     } catch { /* keep what we have */ }
     return false;
   }
-  function patternsFor(card) {
+  // The card's own "patterns" list (exact heading text, in order); without one, its categories.
+  function patternsFor(card, warn = false) {
     const sections = state.notesSections;
     if (!sections) return [];
-    return sectionTitlesFor(card.types).map(t => sections.get(normHeading(t))).filter(Boolean);
+    const titles = card.patterns ?? sectionTitlesFor(card.types);
+    const found = [];
+    for (const t of titles) {
+      const sec = sections.get(normHeading(t));
+      if (sec) { if (!found.includes(sec)) found.push(sec); }
+      else if (warn && card.patterns) console.warn(`Card ${card.id}: pattern “${t}” doesn’t match a heading in ${NOTES_FILE}; skipped.`);
+    }
+    return found;
   }
 
   /* ---------- notes window ---------- */
@@ -605,8 +615,9 @@
 
   /* ---------- views ---------- */
   function countsEl(c, large) {
-    return h('span', { class: 'counts' + (large ? ' large' : ''), title: 'correct / incorrect / unanswered' },
+    return h('span', { class: 'counts' + (large ? ' large' : ''), title: 'correct / hint used / incorrect / unanswered' },
       h('span', { class: 'c-correct' }, c.correct, large && h('span', { class: 'lbl' }, 'correct')),
+      h('span', { class: 'c-hint' }, c.hint, large && h('span', { class: 'lbl' }, 'hint used')),
       h('span', { class: 'c-incorrect' }, c.incorrect, large && h('span', { class: 'lbl' }, 'incorrect')),
       h('span', { class: 'c-unanswered' }, c.unanswered, large && h('span', { class: 'lbl' }, 'unanswered')));
   }
@@ -713,7 +724,7 @@
         const r = p.results[card.id];
         return h('li', null,
           h('span', { class: 'num' }, i + 1),
-          h('span', { class: 'mark ' + (r || '') }, r === 'correct' ? '✓' : r === 'incorrect' ? '✗' : ''),
+          h('span', { class: 'mark ' + (r || '') }, { correct: '✓', hint: '-', incorrect: '✗' }[r] || ''),
           h('span', null, card.english));
       })),
       h('div', { class: 'row-actions' },
@@ -739,7 +750,8 @@
     state.passDone = null;
     if (!activePass(list, p)) {
       const unanswered = list.cards.filter(c => !p.results[c.id]).map(c => c.id);
-      const wrong = list.cards.filter(c => p.results[c.id] === 'incorrect').map(c => c.id);
+      // Second pass: cards answered wrong or with the hint open.
+      const wrong = list.cards.filter(c => p.results[c.id] === 'incorrect' || p.results[c.id] === 'hint').map(c => c.id);
       if (unanswered.length) p.pass = { queue: unanswered, index: 0, retry: false };
       else if (wrong.length) p.pass = { queue: wrong, index: 0, retry: true };
       else p.pass = null; // everything correct: quiz view shows the perfect-score screen
@@ -769,12 +781,12 @@
     show(h('div', { class: 'card centered' },
       h('div', { class: 'big-icon' }, '✓'),
       h('h1', null, 'Pass finished'),
-      h('p', null, `This pass: ${s.correct} correct, ${s.incorrect} incorrect.`),
+      h('p', null, `This pass: ${s.correct} correct, ${s.hint} with a hint, ${s.incorrect} incorrect.`),
       countsEl(c, true),
       h('div', { class: 'row-actions' },
         h('button', { onclick: () => { location.hash = '#/list/' + encodeURIComponent(list.id); } }, 'Back to list'),
         h('button', { class: 'primary', onclick: () => startQuiz(list) },
-          `Go over the ${c.incorrect} I got wrong`))));
+          `Go over the ${c.incorrect + c.hint} wrong or hinted`))));
   }
 
   function viewQuiz(list) {
@@ -805,7 +817,7 @@
       !state.revealed && h('p', { class: 'tip' }, TOUCH ? 'Tap a word to see its kana.' : 'Right-click a word to see its kana.'),
       !state.revealed && h('div', { class: 'card-actions' },
         h('button', { class: 'primary big', onclick: reveal }, 'Show answer'),
-        hasHint && h('button', { class: 'big', onclick: () => showHints(card) }, 'Hint')),
+        hasHint && h('button', { class: 'big', onclick: () => showHints(card, list) }, 'Hint')),
       state.revealed && h('div', { class: 'answer' },
         h('p', { class: 'kana', lang: 'ja' }, card.kana),
         h('p', { class: 'romaji' }, card.romaji),
@@ -846,12 +858,14 @@
       const p = getProgress(list.id);
       const pass = activePass(list, p);
       if (!pass) return;
-      p.results[card.id] = result;
+      // Opening the hint on this card turns either answer into "hint used".
+      p.results[card.id] = pass.hinted === card.id ? 'hint' : result;
       const index = pass.index + 1;
       if (index >= pass.queue.length) {
         const passResults = pass.queue.map(id => p.results[id]);
         state.passDone = {
           correct: passResults.filter(r => r === 'correct').length,
+          hint: passResults.filter(r => r === 'hint').length,
           incorrect: passResults.filter(r => r === 'incorrect').length,
         };
         p.pass = null;
@@ -867,15 +881,15 @@
     quizKeys = (e) => {
       if (!modalBackdrop.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!state.revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); }
-      else if (!state.revealed && (e.key === 'h' || e.key === 'H') && hasHint) showHints(card);
+      else if (!state.revealed && (e.key === 'h' || e.key === 'H') && hasHint) showHints(card, list);
       else if (state.revealed && e.key === '1') mark('incorrect');
       else if (state.revealed && e.key === '2') mark('correct');
     };
   }
 
-  async function showHints(card) {
+  async function showHints(card, list) {
     await refreshNotes(); // so edits to the notes show up
-    const patterns = patternsFor(card);
+    const patterns = patternsFor(card, true);
     const body = [h('h3', null, 'Hint')];
     if (card.hints.length) body.push(h('ol', { class: 'hint-list' }, card.hints.map(t => h('li', null, t))));
     if (patterns.length) {
@@ -885,6 +899,9 @@
     }
     if (!card.hints.length && !patterns.length) body.push(h('p', { class: 'muted' }, 'No hint for this card.'));
     openModal(body, [{ label: 'Close', class: 'primary' }], { wide: patterns.length > 0 });
+    // Opening the hint marks this card "hint used" when it's answered (kept across reloads).
+    const p = getProgress(list.id);
+    if (p.pass && p.pass.queue[p.pass.index] === card.id) { p.pass.hinted = card.id; saveProgress(list.id, p); }
   }
 
   /* ---------- keyboard ---------- */
