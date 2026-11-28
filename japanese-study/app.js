@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.6';
+  const VERSION = '1.7';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
