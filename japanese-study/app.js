@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.5';
+  const VERSION = '1.6';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -724,7 +724,7 @@
         const r = p.results[card.id];
         return h('li', null,
           h('span', { class: 'num' }, i + 1),
-          h('span', { class: 'mark ' + (r || '') }, { correct: '✓', hint: '-', incorrect: '✗' }[r] || ''),
+          h('span', { class: 'mark ' + (r || '') }, { correct: '✓', hint: '–', incorrect: '✗' }[r] || ''),
           h('span', null, card.english));
       })),
       h('div', { class: 'row-actions' },
@@ -808,6 +808,8 @@
     const card = list.cards.find(c => c.id === pass.queue[pass.index]);
     const bd = card.breakdown || {};
     const hasHint = card.hints.length > 0 || patternsFor(card).length > 0;
+    const hinted = pass.hinted === card.id; // hint opened: no Correct/Incorrect choice
+    const isLast = pass.index === pass.queue.length - 1;
 
     const cardEl = h('div', { class: 'card' },
       h('div', { class: 'types' },
@@ -831,19 +833,19 @@
         bd.explanation && [h('h2', null, 'Explanation'), h('p', null, bd.explanation)],
         Array.isArray(bd.points) && bd.points.length > 0 && [h('h2', null, 'Worth noticing'), h('ul', null, bd.points.map(x => h('li', null, x)))],
         Array.isArray(bd.notLearned) && bd.notLearned.length > 0 && [h('h2', null, 'Not learned yet'), h('ul', null, bd.notLearned.map(x => h('li', null, typeof x === 'string' ? x : JSON.stringify(x))))],
-        h('div', { class: 'mark-actions' },
-          h('button', { class: 'incorrect', onclick: () => mark('incorrect') }, '✗ Incorrect'),
-          h('button', { class: 'correct', onclick: () => mark('correct') }, '✓ Correct'))));
+        hinted
+          ? h('div', { class: 'mark-actions' },
+              h('button', { class: 'primary', onclick: () => mark('hint') }, isLast ? 'Finish quiz' : 'Next question'))
+          : h('div', { class: 'mark-actions' },
+              h('button', { class: 'incorrect', onclick: () => mark('incorrect') }, '✗ Incorrect'),
+              h('button', { class: 'correct', onclick: () => mark('correct') }, '✓ Correct'))));
 
     show(
       h('div', { class: 'quiz-top' },
         h('a', { href: '#/list/' + encodeURIComponent(list.id) }, '← ' + list.title),
         h('span', { class: 'muted small' }, `Card ${pass.index + 1} of ${pass.queue.length}`)),
       h('div', { class: 'progress-bar' }, h('div', { style: `width:${(pass.index / pass.queue.length) * 100}%` })),
-      cardEl,
-      h('div', { class: 'keys' }, state.revealed
-        ? [h('kbd', null, '1'), ' incorrect   ', h('kbd', null, '2'), ' correct']
-        : [h('kbd', null, 'Space'), ' show answer   ', hasHint && [h('kbd', null, 'H'), ' hint']]));
+      cardEl);
 
     // Pick up edits to Grammar Summary.md; redraw if this card's Hint button changes.
     refreshNotes().then(changed => {
@@ -882,8 +884,9 @@
       if (!modalBackdrop.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!state.revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); }
       else if (!state.revealed && (e.key === 'h' || e.key === 'H') && hasHint) showHints(card, list);
-      else if (state.revealed && e.key === '1') mark('incorrect');
-      else if (state.revealed && e.key === '2') mark('correct');
+      else if (state.revealed && hinted && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); mark('hint'); }
+      else if (state.revealed && !hinted && e.key === '1') mark('incorrect');
+      else if (state.revealed && !hinted && e.key === '2') mark('correct');
     };
   }
 

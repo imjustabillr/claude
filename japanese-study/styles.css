@@ -8,7 +8,7 @@
   --green-bg: #e6f4ea;
   --red: #c5221f;
   --red-bg: #fce8e6;
-  --gold: #8a6100;
+  --orange: #c2410c;
   --accent: #2f5aa8;
   --accent-bg: #e8eefa;
   --radius: 10px;
@@ -71,7 +71,7 @@ button:disabled { opacity: .5; cursor: default; }
 /* Counts */
 .counts { display: inline-flex; gap: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .c-correct { color: var(--green); }
-.c-hint { color: var(--gold); }
+.c-hint { color: var(--orange); }
 .c-incorrect { color: var(--red); }
 .c-unanswered { color: var(--ink); }
 .counts.large { font-size: 20px; gap: 22px; margin: 8px 0 4px; }
@@ -110,7 +110,7 @@ button:disabled { opacity: .5; cursor: default; }
 .sentences .mark { width: 20px; flex: none; font-weight: 700; text-align: center; }
 .sentences .num { width: 26px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
 .mark.correct { color: var(--green); }
-.mark.hint { color: var(--gold); }
+.mark.hint { color: var(--orange); font-size: 26px; line-height: 1; font-weight: 800; }
 .mark.incorrect { color: var(--red); }
 
 /* Quiz card */
@@ -153,8 +153,6 @@ table.breakdown td.ja { font-size: 18px; white-space: nowrap; }
 .mark-actions { display: flex; gap: 12px; margin-top: 28px; }
 .mark-actions button { flex: 1; padding: 14px; font-size: 17px; }
 
-.keys { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; }
-kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, Consolas, monospace; background: #fafafa; }
 
 .centered { text-align: center; padding: 36px 28px; }
 .centered .big-icon { font-size: 48px; line-height: 1; margin-bottom: 8px; }
@@ -235,7 +233,6 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
   .english { font-size: 22px; }
   .kana { font-size: 23px; }
   .list-row { flex-wrap: wrap; }
-  .keys { display: none; }
   .modal.notes-modal { padding: 20px 18px; max-height: calc(100vh - 24px); }
   .md .ja { font-size: 22px; }
   .folder-status { display: none; }
