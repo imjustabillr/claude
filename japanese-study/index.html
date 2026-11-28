@@ -8,12 +8,13 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=1.2">
+  <link rel="stylesheet" href="styles.css?v=1.4">
 </head>
 <body>
   <header class="topbar">
     <a href="#/" class="brand">日本語 Study</a>
     <span id="folder-status" class="folder-status"></span>
+    <button id="notes-btn" class="notes-btn" type="button">Notes</button>
   </header>
   <main id="app"></main>
   <footer id="version" class="version"></footer>
@@ -24,6 +25,12 @@
       <div id="modal-actions" class="modal-actions"></div>
     </div>
   </div>
-  <script src="app.js?v=1.2"></script>
+  <div id="notes-backdrop" class="modal-backdrop" hidden>
+    <div class="modal notes-modal" role="dialog" aria-modal="true" aria-label="Grammar notes">
+      <button id="notes-close" class="modal-close" type="button" aria-label="Close">×</button>
+      <div id="notes-body" class="md"></div>
+    </div>
+  </div>
+  <script src="app.js?v=1.4"></script>
 </body>
 </html>

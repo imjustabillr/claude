@@ -15,7 +15,8 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.2';
+  const VERSION = '1.4';
+  const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
   const IS_PHONE = TOUCH || navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -59,6 +60,10 @@
     }
     return el;
   }
+
+  // Drop the false/null left by "condition && element" so they never show up as text.
+  const clean = nodes => [nodes].flat(Infinity).filter(n => n != null && n !== false);
+  const show = (...nodes) => app.replaceChildren(...clean(nodes));
 
   /* ---------- progress storage ---------- */
   function loadAllProgress() {
@@ -294,14 +299,200 @@
     });
   }
 
+  /* ---------- grammar notes (Grammar Summary.md) ---------- */
+  // Computer: read from the chosen lists folder (works even when opened from file://).
+  // Phone / website: load the copy published next to the app.
+  async function findInFolder(dir, nameLower, depth = 0) {
+    for await (const entry of dir.values()) {
+      if (entry.kind === 'file' && entry.name.toLowerCase() === nameLower) return entry;
+    }
+    if (depth >= MAX_DEPTH) return null;
+    for await (const entry of dir.values()) {
+      if (entry.kind === 'directory' && !entry.name.startsWith('.')) {
+        const found = await findInFolder(entry, nameLower, depth + 1);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  // Returns the file's text (read fresh each time, so edits show up), or null if not found.
+  async function loadNotesText() {
+    if (state.folder) {
+      const entry = await findInFolder(state.folder, NOTES_FILE.toLowerCase()).catch(() => null);
+      if (entry) return (await entry.getFile()).text();
+    }
+    if (/^https?:$/.test(location.protocol)) {
+      try {
+        const res = await fetch(encodeURI(NOTES_FILE), { cache: 'no-cache' });
+        if (res.ok) return res.text();
+      } catch { /* offline and not cached */ }
+    }
+    return null;
+  }
+
+  function notesMissingMessage() {
+    if (FOLDER_MODE && !state.folder) return 'Choose your practice lists folder first. The notes are read from Grammar Summary.md in that folder.';
+    if (FOLDER_MODE) return `Couldn’t find “${NOTES_FILE}” in your lists folder “${state.folder.name}”. Put the file in that folder and open Notes again.`;
+    return `Couldn’t load “${NOTES_FILE}”. It needs to be published with the app, and the phone needs to be online the first time.`;
+  }
+
+  /* ---------- a small markdown renderer (headings, bold, lists, tables) ---------- */
+  const escapeHtml = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const JA_RUN = /[\u3000-\u303f\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff01-\uff9f]+/g;
+
+  function inlineMd(text) {
+    return escapeHtml(text)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, '$1<em>$2</em>')
+      .replace(JA_RUN, m => `<span class="ja" lang="ja">${m}</span>`);
+  }
+
+  const splitRow = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+  const isTableSep = line => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+  const isListItem = line => /^\s*([-*+]|\d+[.)])\s+/.test(line);
+  const isHeading = line => /^#{1,6}\s/.test(line);
+  // A line that is only bold text works as a small heading ("**Position**").
+  const boldHeading = line => { const m = line.match(/^\s*\*\*([^*]+)\*\*\s*$/); return m ? m[1].trim() : null; };
+
+  function renderMarkdown(md) {
+    const lines = md.replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      let m;
+      if (!line.trim()) { i++; continue; }
+      if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {
+        const n = m[1].length;
+        out.push(`<h${n}>${inlineMd(m[2].replace(/\s+#+\s*$/, ''))}</h${n}>`); i++; continue;
+      }
+      if (boldHeading(line) !== null) { out.push(`<h4>${inlineMd(boldHeading(line))}</h4>`); i++; continue; }
+      if (line.trim().startsWith('|') && isTableSep(lines[i + 1] || '')) {
+        const head = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(splitRow(lines[i++]));
+        out.push('<table><thead><tr>' + head.map(c => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>' +
+          rows.map(r => '<tr>' + head.map((_, k) => `<td>${inlineMd(r[k] || '')}</td>`).join('') + '</tr>').join('') +
+          '</tbody></table>');
+        continue;
+      }
+      if (isListItem(line)) {
+        const tag = /^\s*\d+[.)]\s+/.test(line) ? 'ol' : 'ul';
+        const items = [];
+        while (i < lines.length && isListItem(lines[i])) items.push(lines[i++].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
+        out.push(`<${tag}>` + items.map(t => `<li>${inlineMd(t)}</li>`).join('') + `</${tag}>`);
+        continue;
+      }
+      // Paragraph: keep the file's line breaks (the cheat sheet puts one pattern per line).
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !isHeading(lines[i]) && boldHeading(lines[i]) === null &&
+             !isListItem(lines[i]) && !(lines[i].trim().startsWith('|') && isTableSep(lines[i + 1] || ''))) {
+        para.push(inlineMd(lines[i++].trim()));
+      }
+      out.push(`<p>${para.join('<br>')}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  /* ---------- grammar sections used as hints ---------- */
+  // Card type (start of the name, ignoring anything in parentheses) -> section headings.
+  const PATTERN_SECTIONS = [
+    ['Present', ['Verbs (polite)', 'A is B (Present / Past)']],
+    ['Past', ['Verbs (polite)', 'A is B (Present / Past)']],
+    ['Action at a Location', ['Action at a location']],
+    ['Time', ['Time of an event']],
+    ['Goal of Movement', ['Goal of movement']],
+    ['Frequency Adverbs', ['Frequency']],
+    ['Position', ['Position']],
+    ['There Is', ['There is / there will be']],
+    ['There Will Be', ['There is / there will be']],
+    ['Duration', ['Duration']],
+    ['Quantity', ['Quantity']],
+    ['Two Connected Nouns', ['Two connected nouns']],
+    ['Adjectives', ['Adjectives']],
+    ['Like - Dislike', ['Like / dislike']],
+    ['Plan of Action', ['Plan of action']],
+  ];
+  const norm = t => String(t).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const normHeading = t => String(t).replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+  function sectionTitlesFor(types) {
+    const titles = [];
+    for (const type of types) {
+      const t = norm(type);
+      for (const [key, secs] of PATTERN_SECTIONS) {
+        const k = norm(key);
+        if (t === k || t.startsWith(k + ' ')) for (const s of secs) if (!titles.includes(s)) titles.push(s);
+      }
+    }
+    return titles;
+  }
+
+  // Splits the file by heading text. "## Heading" runs to the next heading of the same or higher
+  // level; a bold-only line ("**Position**") runs to the next heading of any kind.
+  function parseSections(md) {
+    const lines = md.replace(/\r\n?/g, '\n').split('\n');
+    const heads = [];
+    lines.forEach((line, i) => {
+      const m = line.match(/^(#{1,6})\s+(.*)$/);
+      if (m) heads.push({ i, level: m[1].length, title: m[2].replace(/\s+#+\s*$/, '') });
+      else if (boldHeading(line) !== null) heads.push({ i, level: 7, title: boldHeading(line) });
+    });
+    const sections = new Map();
+    heads.forEach((hd, n) => {
+      const next = heads.slice(n + 1).find(x => x.level <= hd.level);
+      const key = normHeading(hd.title);
+      if (!sections.has(key)) sections.set(key, lines.slice(hd.i, next ? next.i : lines.length).join('\n').trim());
+    });
+    return sections;
+  }
+
+  // Latest copy of the notes for hints; re-read whenever a card or the hint popup opens.
+  async function refreshNotes() {
+    try {
+      const text = await loadNotesText();
+      if (text !== state.notesText) { state.notesText = text; state.notesSections = text ? parseSections(text) : new Map(); return true; }
+    } catch { /* keep what we have */ }
+    return false;
+  }
+  function patternsFor(card) {
+    const sections = state.notesSections;
+    if (!sections) return [];
+    return sectionTitlesFor(card.types).map(t => sections.get(normHeading(t))).filter(Boolean);
+  }
+
+  /* ---------- notes window ---------- */
+  const notesBackdrop = document.getElementById('notes-backdrop');
+  const notesBody = document.getElementById('notes-body');
+  async function openNotes() {
+    hidePopup();
+    notesBody.replaceChildren(h('p', { class: 'md-missing' }, 'Loading…'));
+    notesBackdrop.hidden = false;
+    notesBackdrop.querySelector('.notes-modal').scrollTop = 0;
+    document.getElementById('notes-close').focus();
+    let text = null;
+    try { text = await loadNotesText(); } catch { /* shown as missing below */ }
+    if (text == null) notesBody.replaceChildren(h('p', { class: 'md-missing' }, notesMissingMessage()));
+    else notesBody.innerHTML = renderMarkdown(text); // safe: renderMarkdown escapes the file's text
+  }
+  function closeNotes() { notesBackdrop.hidden = true; }
+  document.getElementById('notes-btn').addEventListener('click', e => { e.stopPropagation(); openNotes(); });
+  document.getElementById('notes-close').addEventListener('click', closeNotes);
+  notesBackdrop.addEventListener('click', e => { if (e.target === notesBackdrop) closeNotes(); });
+
   /* ---------- modal & popup ---------- */
-  function openModal(bodyNodes, actions) {
-    modalBody.replaceChildren(...bodyNodes);
+  function openModal(bodyNodes, actions, opts = {}) {
+    modalBackdrop.querySelector('.modal').classList.toggle('wide', !!opts.wide);
+    modalBody.replaceChildren(...clean(bodyNodes));
     modalActions.replaceChildren(...actions.map(a =>
       h('button', { class: a.class || '', onclick: () => { if (a.keepOpen) a.run(); else { closeModal(); a.run && a.run(); } } }, a.label)));
     modalBackdrop.hidden = false;
     const primary = modalActions.querySelector('button.primary') || modalActions.lastElementChild;
-    if (primary) primary.focus();
+    if (primary) primary.focus({ preventScroll: true });
+    modalBackdrop.querySelector('.modal').scrollTop = 0;
   }
   function closeModal() { modalBackdrop.hidden = true; }
   modalBackdrop.addEventListener('click', e => { if (e.target === modalBackdrop) closeModal(); });
@@ -450,7 +641,7 @@
         h('p', { class: 'small', style: 'margin-bottom:0' },
           h('button', { class: 'link small', style: 'padding:0', onclick: () => switchMode('files') }, 'On a phone? Add list files instead')));
     }
-    app.replaceChildren(box);
+    show(box);
   }
 
   function viewLists() {
@@ -504,7 +695,7 @@
         if (state.showArchived) nodes.push(h('div', { class: 'list-rows' }, archived.map(row)));
       }
     }
-    app.replaceChildren(...nodes.filter(Boolean));
+    show(...nodes.filter(Boolean));
   }
 
   function viewList(list) {
@@ -513,7 +704,7 @@
     const pass = activePass(list, p);
     const startLabel = pass ? `Continue quiz (card ${pass.index + 1} of ${pass.queue.length})` : 'Start quiz';
 
-    app.replaceChildren(
+    show(
       h('p', null, h('a', { href: '#/' }, '← All lists')),
       h('h1', null, list.title),
       countsEl(c, true),
@@ -559,7 +750,7 @@
   }
 
   function perfectScreen(list) {
-    app.replaceChildren(h('div', { class: 'card centered' },
+    show(h('div', { class: 'card centered' },
       h('div', { class: 'big-icon' }, '🎉'),
       h('h1', null, 'Perfect score!'),
       h('p', { class: 'muted' }, `Every sentence in “${list.title}” is correct.`),
@@ -575,7 +766,7 @@
   function passDoneScreen(list) {
     const c = counts(list, getProgress(list.id));
     const s = state.passDone;
-    app.replaceChildren(h('div', { class: 'card centered' },
+    show(h('div', { class: 'card centered' },
       h('div', { class: 'big-icon' }, '✓'),
       h('h1', null, 'Pass finished'),
       h('p', null, `This pass: ${s.correct} correct, ${s.incorrect} incorrect.`),
@@ -604,6 +795,7 @@
     }
     const card = list.cards.find(c => c.id === pass.queue[pass.index]);
     const bd = card.breakdown || {};
+    const hasHint = card.hints.length > 0 || patternsFor(card).length > 0;
 
     const cardEl = h('div', { class: 'card' },
       h('div', { class: 'types' },
@@ -613,8 +805,7 @@
       !state.revealed && h('p', { class: 'tip' }, TOUCH ? 'Tap a word to see its kana.' : 'Right-click a word to see its kana.'),
       !state.revealed && h('div', { class: 'card-actions' },
         h('button', { class: 'primary big', onclick: reveal }, 'Show answer'),
-        card.hints.length > 0 && h('button', { class: 'big', onclick: () => showHints(card) },
-          card.hints.length > 1 ? `Hint (${card.hints.length})` : 'Hint')),
+        hasHint && h('button', { class: 'big', onclick: () => showHints(card) }, 'Hint')),
       state.revealed && h('div', { class: 'answer' },
         h('p', { class: 'kana', lang: 'ja' }, card.kana),
         h('p', { class: 'romaji' }, card.romaji),
@@ -632,7 +823,7 @@
           h('button', { class: 'incorrect', onclick: () => mark('incorrect') }, '✗ Incorrect'),
           h('button', { class: 'correct', onclick: () => mark('correct') }, '✓ Correct'))));
 
-    app.replaceChildren(
+    show(
       h('div', { class: 'quiz-top' },
         h('a', { href: '#/list/' + encodeURIComponent(list.id) }, '← ' + list.title),
         h('span', { class: 'muted small' }, `Card ${pass.index + 1} of ${pass.queue.length}`)),
@@ -640,7 +831,14 @@
       cardEl,
       h('div', { class: 'keys' }, state.revealed
         ? [h('kbd', null, '1'), ' incorrect   ', h('kbd', null, '2'), ' correct']
-        : [h('kbd', null, 'Space'), ' show answer   ', card.hints.length > 0 && [h('kbd', null, 'H'), ' hint']]));
+        : [h('kbd', null, 'Space'), ' show answer   ', hasHint && [h('kbd', null, 'H'), ' hint']]));
+
+    // Pick up edits to Grammar Summary.md; redraw if this card's Hint button changes.
+    refreshNotes().then(changed => {
+      const stillHere = location.hash === '#/quiz/' + encodeURIComponent(list.id) && !state.passDone &&
+        activePass(list, getProgress(list.id))?.queue[activePass(list, getProgress(list.id)).index] === card.id;
+      if (changed && stillHere && hasHint !== (card.hints.length > 0 || patternsFor(card).length > 0)) viewQuiz(list);
+    });
 
     function reveal() { state.revealed = true; hidePopup(); viewQuiz(list); window.scrollTo(0, 0); }
 
@@ -669,29 +867,31 @@
     quizKeys = (e) => {
       if (!modalBackdrop.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!state.revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); }
-      else if (!state.revealed && (e.key === 'h' || e.key === 'H') && card.hints.length) showHints(card);
+      else if (!state.revealed && (e.key === 'h' || e.key === 'H') && hasHint) showHints(card);
       else if (state.revealed && e.key === '1') mark('incorrect');
       else if (state.revealed && e.key === '2') mark('correct');
     };
   }
 
-  function showHints(card) {
-    let shown = 1;
-    const draw = () => {
-      const body = [h('h3', null, card.hints.length > 1 ? `Hint ${shown} of ${card.hints.length}` : 'Hint'),
-        h('ol', { style: 'padding-left:20px;margin:0' }, card.hints.slice(0, shown).map(t => h('li', { style: 'margin-bottom:8px' }, t)))];
-      const actions = [];
-      if (shown < card.hints.length) actions.push({ label: 'Another hint', keepOpen: true, run: () => { shown++; draw(); } });
-      actions.push({ label: 'Close', class: 'primary' });
-      openModal(body, actions);
-    };
-    draw();
+  async function showHints(card) {
+    await refreshNotes(); // so edits to the notes show up
+    const patterns = patternsFor(card);
+    const body = [h('h3', null, 'Hint')];
+    if (card.hints.length) body.push(h('ol', { class: 'hint-list' }, card.hints.map(t => h('li', null, t))));
+    if (patterns.length) {
+      const md = h('div', { class: 'md hint-pattern' });
+      md.innerHTML = patterns.map(renderMarkdown).join('\n'); // safe: renderMarkdown escapes the file's text
+      body.push(h('h2', { class: 'pattern-heading' }, 'Pattern'), md);
+    }
+    if (!card.hints.length && !patterns.length) body.push(h('p', { class: 'muted' }, 'No hint for this card.'));
+    openModal(body, [{ label: 'Close', class: 'primary' }], { wide: patterns.length > 0 });
   }
 
   /* ---------- keyboard ---------- */
   let quizKeys = null;
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { hidePopup(); closeModal(); return; }
+    if (e.key === 'Escape') { hidePopup(); if (!notesBackdrop.hidden) closeNotes(); else closeModal(); return; }
+    if (!notesBackdrop.hidden) return; // don't answer quiz cards while reading notes
     if (location.hash.startsWith('#/quiz/') && quizKeys) quizKeys(e);
   });
 
@@ -732,6 +932,7 @@
         }
       } catch { /* fall through to setup */ }
     }
+    await refreshNotes(); // so the first card already knows whether it has a Pattern hint
     render();
   }
 
