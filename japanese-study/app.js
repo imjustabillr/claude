@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.9';
+  const VERSION = '1.10';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -615,11 +615,11 @@
 
   /* ---------- views ---------- */
   function countsEl(c, large) {
-    return h('span', { class: 'counts' + (large ? ' large' : ''), title: 'correct / hint(s) / incorrect / unanswered' },
+    return h('span', { class: 'counts' + (large ? ' large' : ''), title: 'correct / hint(s) / incorrect / remain' },
       h('span', { class: 'c-correct' }, c.correct, large && h('span', { class: 'lbl' }, 'correct')),
       h('span', { class: 'c-hint' }, c.hint, large && h('span', { class: 'lbl' }, 'hint(s)')),
       h('span', { class: 'c-incorrect' }, c.incorrect, large && h('span', { class: 'lbl' }, 'incorrect')),
-      h('span', { class: 'c-unanswered' }, c.unanswered, large && h('span', { class: 'lbl' }, 'unanswered')));
+      h('span', { class: 'c-unanswered' }, c.unanswered, large && h('span', { class: 'lbl' }, 'remain')));
   }
 
   function skippedNotice() {
