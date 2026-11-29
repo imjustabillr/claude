@@ -107,6 +107,12 @@ button:disabled { opacity: .5; cursor: default; }
 .sentences { list-style: none; padding: 0; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .sentences li { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); align-items: baseline; }
 .sentences li:first-child { border-top: none; }
+.sentences li.clickable { cursor: pointer; }
+.sentences li.clickable:hover, .sentences li.clickable:focus-visible { background: var(--accent-bg); outline: none; }
+.sentences li:first-child.clickable { border-radius: var(--radius) var(--radius) 0 0; }
+.sentences li:last-child.clickable { border-radius: 0 0 var(--radius) var(--radius); }
+.sentence-view .english { margin-right: 36px; }
+.sentence-view .answer { margin-top: 16px; }
 .sentences .mark { width: 20px; flex: none; font-weight: 700; text-align: center; }
 .sentences .num { width: 26px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
 .mark.correct { color: var(--green); }

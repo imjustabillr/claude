@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.10';
+  const VERSION = '1.11';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -479,6 +479,7 @@
   const notesBody = document.getElementById('notes-body');
   async function openNotes() {
     hidePopup();
+    notesBody.className = 'md';
     notesBody.replaceChildren(h('p', { class: 'md-missing' }, 'Loading…'));
     notesBackdrop.hidden = false;
     notesBackdrop.querySelector('.notes-modal').scrollTop = 0;
@@ -722,7 +723,10 @@
       h('h2', null, 'Sentences'),
       h('ol', { class: 'sentences' }, list.cards.map((card, i) => {
         const r = p.results[card.id];
-        return h('li', null,
+        const open = () => showSentence(card);
+        return h('li', { class: 'clickable', role: 'button', tabindex: '0', title: 'Show the answer',
+            onclick: e => { e.stopPropagation(); open(); },
+            onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } },
           h('span', { class: 'num' }, i + 1),
           h('span', { class: 'mark ' + (r || '') }, { correct: '✓', hint: '–', incorrect: '✗' }[r] || ''),
           h('span', null, card.english));
@@ -732,6 +736,39 @@
         h('button', { class: 'big', disabled: c.unanswered === c.total && !p.pass, onclick: () => confirmReset(list) }, 'Reset questions')),
       !FOLDER_MODE && h('p', { style: 'margin-top:32px' },
         h('button', { class: 'link small', onclick: () => confirmRemove(list) }, 'Remove this list from this device')));
+  }
+
+  // Kana, romaji and the breakdown: the answer side of a card.
+  function answerDetails(card) {
+    const bd = card.breakdown || {};
+    return [
+      h('p', { class: 'kana', lang: 'ja' }, card.kana),
+      h('p', { class: 'romaji' }, card.romaji),
+      Array.isArray(bd.rows) && bd.rows.length > 0 && [
+        h('h2', null, 'Words'),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'breakdown' },
+          h('thead', null, h('tr', null, h('th', null, 'Japanese'), h('th', null, 'Romaji'), h('th', null, 'Meaning'), h('th', null, 'Role'))),
+          h('tbody', null, bd.rows.map(r => h('tr', null,
+            h('td', { class: 'ja', lang: 'ja' }, r.ja || ''), h('td', null, r.romaji || ''),
+            h('td', null, r.meaning || ''), h('td', null, r.role || ''))))))],
+      bd.explanation && [h('h2', null, 'Explanation'), h('p', null, bd.explanation)],
+      Array.isArray(bd.points) && bd.points.length > 0 && [h('h2', null, 'Worth noticing'), h('ul', null, bd.points.map(x => h('li', null, x)))],
+      Array.isArray(bd.notLearned) && bd.notLearned.length > 0 && [h('h2', null, 'Not learned yet'), h('ul', null, bd.notLearned.map(x => h('li', null, typeof x === 'string' ? x : JSON.stringify(x))))],
+    ];
+  }
+
+  // List page: the answer for one sentence, to read only (no quiz buttons). Uses the notes window.
+  function showSentence(card) {
+    hidePopup();
+    notesBody.className = 'sentence-view';
+    notesBody.replaceChildren(...clean([
+      h('div', { class: 'types' }, card.types.map(t => h('span', { class: 'chip' }, t))),
+      h('p', { class: 'english' }, card.english),
+      h('div', { class: 'answer' }, answerDetails(card)),
+    ]));
+    notesBackdrop.hidden = false;
+    notesBackdrop.querySelector('.notes-modal').scrollTop = 0;
+    document.getElementById('notes-close').focus();
   }
 
   function confirmReset(list, after) {
@@ -806,7 +843,6 @@
       return;
     }
     const card = list.cards.find(c => c.id === pass.queue[pass.index]);
-    const bd = card.breakdown || {};
     const hasHint = card.hints.length > 0 || patternsFor(card).length > 0;
     const hinted = pass.hinted === card.id; // hint opened: no Correct/Incorrect choice
     const isLast = pass.index === pass.queue.length - 1;
@@ -821,18 +857,7 @@
         h('button', { class: 'primary big', onclick: reveal }, 'Show answer'),
         hasHint && h('button', { class: 'big', onclick: () => showHints(card, list) }, 'Hint')),
       state.revealed && h('div', { class: 'answer' },
-        h('p', { class: 'kana', lang: 'ja' }, card.kana),
-        h('p', { class: 'romaji' }, card.romaji),
-        Array.isArray(bd.rows) && bd.rows.length > 0 && [
-          h('h2', null, 'Words'),
-          h('div', { class: 'table-wrap' }, h('table', { class: 'breakdown' },
-            h('thead', null, h('tr', null, h('th', null, 'Japanese'), h('th', null, 'Romaji'), h('th', null, 'Meaning'), h('th', null, 'Role'))),
-            h('tbody', null, bd.rows.map(r => h('tr', null,
-              h('td', { class: 'ja', lang: 'ja' }, r.ja || ''), h('td', null, r.romaji || ''),
-              h('td', null, r.meaning || ''), h('td', null, r.role || ''))))))],
-        bd.explanation && [h('h2', null, 'Explanation'), h('p', null, bd.explanation)],
-        Array.isArray(bd.points) && bd.points.length > 0 && [h('h2', null, 'Worth noticing'), h('ul', null, bd.points.map(x => h('li', null, x)))],
-        Array.isArray(bd.notLearned) && bd.notLearned.length > 0 && [h('h2', null, 'Not learned yet'), h('ul', null, bd.notLearned.map(x => h('li', null, typeof x === 'string' ? x : JSON.stringify(x))))],
+        answerDetails(card),
         hinted
           ? h('div', { class: 'mark-actions' },
               h('button', { class: 'primary', onclick: () => mark('hint') }, isLast ? 'Finish quiz' : 'Next question'))
