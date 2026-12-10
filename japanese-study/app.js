@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.11';
+  const VERSION = '1.12';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -664,9 +664,13 @@
 
     const row = (l) => {
       const p = getProgress(l.id);
-      const meta = [l.kind && l.kind[0].toUpperCase() + l.kind.slice(1), `${l.cards.length} cards`, l.created].filter(Boolean).join(' · ');
+      const meta = [l.kind && l.kind[0].toUpperCase() + l.kind.slice(1), `${l.cards.length} cards`].filter(Boolean).join(' · ');
+      // Line 1: title (full width). Line 2: kind · cards. Line 3: date. Counts and Archive sit beside lines 2–3.
       return h('div', { class: 'list-row' + (p.archived ? ' archived' : '') },
-        h('a', { class: 'title', href: '#/list/' + encodeURIComponent(l.id) }, l.title, h('span', { class: 'meta' }, meta)),
+        h('a', { class: 'title', href: '#/list/' + encodeURIComponent(l.id) },
+          h('span', { class: 'name' }, l.title),
+          h('span', { class: 'meta' }, meta),
+          l.created && h('span', { class: 'meta date' }, l.created)),
         countsEl(counts(l, p)),
         h('button', { class: 'link small', title: p.archived ? 'Show this list again' : 'Hide this list (progress is kept)', onclick: () => {
           p.archived = !p.archived; saveProgress(l.id, p); render();

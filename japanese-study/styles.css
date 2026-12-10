@@ -80,17 +80,25 @@ button:disabled { opacity: .5; cursor: default; }
 /* Lists page */
 .list-rows { display: flex; flex-direction: column; gap: 8px; }
 .list-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  column-gap: 12px;
   align-items: center;
-  gap: 12px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 12px 16px;
 }
-.list-row a.title { flex: 1; color: var(--ink); text-decoration: none; font-weight: 600; min-width: 0; }
-.list-row a.title:hover { color: var(--accent); }
-.list-row .meta { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+/* The link's parts are placed straight on the row's grid. */
+.list-row a.title { display: contents; color: var(--ink); text-decoration: none; }
+.list-row .name { grid-column: 1 / -1; grid-row: 1; font-weight: 600; color: var(--ink); }
+.list-row a.title:hover .name { color: var(--accent); }
+.list-row .meta { grid-column: 1; font-size: 13px; color: var(--muted); }
+.list-row .meta:not(.date) { grid-row: 2; }
+.list-row .meta.date { grid-row: 3; }
+.list-row > .counts, .list-row > button { grid-row: 2 / 4; align-self: center; }
+.list-row > .counts { grid-column: 2; }
+.list-row > button { grid-column: 3; }
 .list-row.archived { opacity: .65; }
 
 .notice {
@@ -238,7 +246,6 @@ table.breakdown td.ja { font-size: 18px; white-space: nowrap; }
   .card { padding: 18px; }
   .english { font-size: 22px; }
   .kana { font-size: 23px; }
-  .list-row { flex-wrap: wrap; }
   .modal.notes-modal { padding: 20px 18px; max-height: calc(100vh - 24px); }
   .md .ja { font-size: 22px; }
   .folder-status { display: none; }
