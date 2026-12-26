@@ -51,6 +51,10 @@ Watch out: きれい and きらい are な-adjectives.
 | の | 's / of (links two nouns) |
 | か | question (end of sentence) |
 
+**は or が?**
+"There is a…" usually takes が (new information): あそこ に ほんや が あります
+"The … is…" usually takes は (already known): ほんや は あそこ に あります
+
 ## Sentence patterns
 
 **A is B (Present / Past)**
@@ -82,6 +86,8 @@ Positions: うえ, した, なか, まえ, うしろ, みぎ, ひだり, ちか�
 [place] に X が います (people, animals) / あります (things)
 For an event, the place takes で: [place] で X が あります
 If the English starts with the person or thing ("Sora is in…"), use the Position pattern instead.
+"There is a…" usually takes が (new information): あそこ に ほんや が あります
+"The … is…" usually takes は (already known): ほんや は あそこ に あります
 
 **Duration**
 [length of time] [verb], no particle. "About" = ぐらい after the number.
