@@ -26,17 +26,41 @@ Leave out "I", "my", "a" and "the" unless they're needed.
 
 ## Adjectives
 
-**い-adjectives** change their own ending; です only adds politeness.
+い-adjectives change their own ending; です only adds politeness.
+な-adjectives stay the same; only です changes.
+
+**Present tense**
 
 | | Positive | Negative |
 |---|---|---|
-| Present | たかい です | たかくない です |
-| Past | たかかった です | たかくなかった です |
+| い (たかい) | たかい です | たかくない です |
+| な (しずか) | しずか です | しずか じゃないです |
 
-いい → よくない, よかった, よくなかった. Never use でした with an い-adjective.
+**Past tense**
 
-**な-adjectives** use the です table. Add な only before a noun: しずかな としょかん.
+| | Positive | Negative |
+|---|---|---|
+| い (たかい) | たかかった です | たかくなかった です |
+| な (しずか) | しずか でした | しずか じゃなかったです |
+
+Never use でした with an い-adjective.
 Watch out: きれい and きらい are な-adjectives.
+
+**いい (irregular)**
+
+| | Positive | Negative |
+|---|---|---|
+| Present | いい です | よくない です |
+| Past | よかった です | よくなかった です |
+
+**Before a noun**
+い-adjective + noun: たかい ほん, いい ほん
+な-adjective + な + noun: しずかな としょかん
+
+**Like / dislike**
+すき, だいすき, きらい and だいきらい are な-adjectives. The thing liked or disliked takes が.
+A は B が すき / だいすき / きらい / だいきらい です
+すきな N / きらいな N (favorite N / N I dislike)
 
 ## Particles
 
@@ -58,10 +82,14 @@ Watch out: きれい and きらい are な-adjectives.
 ## Sentence patterns
 
 **A is B (Present / Past)**
-A は B です / じゃないです / でした / じゃなかったです
+
+| | Positive | Negative |
+|---|---|---|
+| Present | A は B です | A は B じゃないです |
+| Past | A は B でした | A は B じゃなかったです |
 
 **Action**
-(Person は) [object] を [verb]
+[topic] は [object] を [verb]
 
 **Action at a location**
 [place] で [object] を [verb]
@@ -98,10 +126,6 @@ If the English starts with the person or thing ("Sora is in…"), use the Positi
 **Two connected nouns**
 A と B (A and B)
 [person] と [verb] (with a person)
-
-**Like / dislike**
-A は B が すき / だいすき / きらい / だいきらい です
-すきな N / きらいな N (favorite N / N I dislike)
 
 **Plan of action**
 stem + ましょう (Let's…)

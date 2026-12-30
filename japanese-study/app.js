@@ -15,7 +15,7 @@
   // but Google Drive (and most phone storage) refuses folder access ("Can't use this folder").
   // A touch-only screen counts as a phone too (catches Chrome's "Desktop site" setting).
   // The user can override the choice with the link on the start page (saved in MODE_KEY).
-  const VERSION = '1.12';
+  const VERSION = '1.13';
   const NOTES_FILE = 'Grammar Summary.md';
   const MODE_KEY = 'jsa.mode';
   const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -586,18 +586,22 @@
       hidePopup();
       if (wasShowing && e.type === 'click') return; // second tap on the same word closes it
       const ri = Number(span.dataset.r);
-      let text, none = false;
+      let text, verbType = null, none = false;
       if (ri >= 0) {
         const lk = ranges[ri].lookup;
         tokens.filter(t => Number(t.dataset.r) === ri).forEach(t => t.classList.add('hl'));
-        if (lk.kana) text = lk.kana;
+        if (lk.kana) {
+          text = lk.kana;
+          // Verbs also show their type, taken from pos: "verb (godan)" -> godan.
+          verbType = /^verb \((godan|ichidan|irregular)\)/i.exec(lk.pos || '')?.[1].toLowerCase();
+        }
         else { text = 'Not said in Japanese'; none = true; }
       } else {
         span.classList.add('hl');
         text = 'No lookup for this word';
         none = true;
       }
-      popup.textContent = text;
+      popup.replaceChildren(...clean([text, verbType && h('span', { class: 'verb-type' }, ` (${verbType})`)]));
       popup.className = 'popup' + (none ? ' none' : '');
       popup.hidden = false;
       const rect = span.getBoundingClientRect();
