@@ -28,20 +28,21 @@ Leave out "I", "my", "a" and "the" unless they're needed.
 
 い-adjectives change their own ending; です only adds politeness.
 な-adjectives stay the same; only です changes.
+In these tables, stem = the dictionary form (たかい, しずか).
 
 **Present tense**
 
 | | Positive | Negative |
 |---|---|---|
-| い (たかい) | たかい です | たかくない です |
-| な (しずか) | しずか です | しずか じゃないです |
+| い | stem +<br>です | stem - い +<br>くないです |
+| な | stem +<br>です | stem +<br>じゃないです |
 
 **Past tense**
 
 | | Positive | Negative |
 |---|---|---|
-| い (たかい) | たかかった です | たかくなかった です |
-| な (しずか) | しずか でした | しずか じゃなかったです |
+| い | stem - い +<br>かったです | stem - い +<br>くなかったです |
+| な | stem +<br>でした | stem +<br>じゃなかったです |
 
 Never use でした with an い-adjective.
 Watch out: きれい and きらい are な-adjectives.
@@ -50,8 +51,8 @@ Watch out: きれい and きらい are な-adjectives.
 
 | | Positive | Negative |
 |---|---|---|
-| Present | いい です | よくない です |
-| Past | よかった です | よくなかった です |
+| Present | いい +<br>です | よ +<br>くないです |
+| Past | よ +<br>かったです | よ +<br>くなかったです |
 
 **Before a noun**
 い-adjective + noun: たかい ほん, いい ほん

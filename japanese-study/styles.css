@@ -249,5 +249,7 @@ table.breakdown td.ja { font-size: 18px; white-space: nowrap; }
   .kana { font-size: 23px; }
   .modal.notes-modal { padding: 20px 18px; max-height: calc(100vh - 24px); }
   .md .ja { font-size: 22px; }
+  .md th, .md td { padding: 6px 7px; }
+  .md td .ja { font-size: 19px; }
   .folder-status { display: none; }
 }
